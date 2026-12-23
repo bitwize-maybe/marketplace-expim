@@ -12,4 +12,77 @@
 
 Для рабочей системы предусмотрены отдельные адаптеры API Ozon и Wildberries. По идентификатору исходной операции адаптер отличит повторную загрузку от исправления: дубликат не изменит остаток, а исправление задним числом потребует пересчёта FIFO по затронутому товару и обновления отчётов. Возврат связан с исходной продажей, поэтому его себестоимость определяется по тем же партиям.
 
-[Схема архитектуры (C4)](docs/v4/architecture.puml) · [Схема связей таблиц (ERD)](docs/erd/accounting.puml)
+### C4 · Уровень 1. Контекст системы
+
+```mermaid
+flowchart LR
+    manager["Руководитель"] -->|"Ввод операций и анализ прибыли"| expim["Аналитика EXPIM"]
+    expim -.->|"Импорт в рабочей системе"| ozon["Ozon Seller API"]
+    expim -.->|"Импорт в рабочей системе"| wb["Wildberries Seller API"]
+```
+
+### C4 · Уровень 2. Контейнеры локального прототипа
+
+```mermaid
+flowchart TB
+    manager["Руководитель"] -->|"В браузере"| web["Панель аналитики · React / TypeScript / Vite"]
+    web -->|"Отчёты и операции · HTTP/JSON"| api["Сервер аналитики · Python / FastAPI"]
+    api -->|"Запись операций и чтение отчётов · SQL / psycopg"| db[(PostgreSQL)]
+```
+
+### C4 · Уровень 3. Компоненты сервера
+
+```mermaid
+flowchart TB
+    web["Панель аналитики"] -->|"HTTP/JSON"| routes
+    subgraph backend["Сервер аналитики"]
+        routes["Маршруты и проверка данных"] -->|"Каталог и команды записи"| ops["Каталог и операции"]
+        seed["Загрузчик тестовых данных"] -->|"Поступления и продажи"| ops
+        ops -->|"История товара"| fifo["Расчёт FIFO"]
+        fifo -->|"Распределение по партиям"| ops
+        routes -->|"Отчёт или детализация продажи"| reports["Запросы отчётности"]
+    end
+    ops -->|"Запись операции и списаний в одной транзакции"| db[(PostgreSQL)]
+    reports -->|"Чтение согласованного снимка"| db
+```
+
+### ERD · Учёт в прототипе
+
+Продажа привязана к карточке на площадке, а партия поступления — к внутреннему товару. Таблица `fifo_allocation` показывает, сколько единиц из каждой партии списано на продажу.
+
+```mermaid
+erDiagram
+    product ||--o{ listing : "имеет карточки"
+    marketplace ||--o{ listing : "размещает"
+    product ||--o{ receipt_lot : "поступает партиями"
+    listing ||--o{ sale : "определяет товар и площадку"
+    sale ||--o{ financial_operation : "несёт расходы"
+    sale ||--|{ fifo_allocation : "списывает товар"
+    receipt_lot ||--o{ fifo_allocation : "служит источником списания"
+```
+
+### ERD · Интеграции и возвраты в рабочей системе
+
+Одна исходная операция может иметь несколько версий. При возврате связь с первоначальным списанием сохраняет закупочную цену; новая партия появляется только для товара, пригодного к повторной продаже.
+
+```mermaid
+erDiagram
+    marketplace ||--o{ seller_account : "обслуживает"
+    seller_account ||--o{ listing : "владеет карточками"
+    listing ||--o{ sale : "участвует в продажах"
+    seller_account ||--o{ sync_run : "синхронизируется"
+    seller_account ||--o{ source_operation : "получает операции"
+    sync_run ||--o{ source_revision : "загружает версии"
+    source_operation ||--|{ source_revision : "имеет версии"
+    source_operation |o--o{ sale : "источник продажи"
+    source_operation |o--o{ financial_operation : "источник расхода"
+    source_operation |o--o{ return_line : "источник возврата"
+    seller_account ||--o{ financial_operation : "учитывает расходы"
+    sale |o--o{ financial_operation : "может нести расходы"
+    sale ||--o{ return_line : "допускает возвраты"
+    sale ||--|{ fifo_allocation : "списывает товар"
+    receipt_lot ||--o{ fifo_allocation : "служит источником списания"
+    return_line ||--|{ return_allocation : "распределяется по партиям"
+    fifo_allocation ||--o{ return_allocation : "задаёт исходную себестоимость"
+    return_allocation |o--o| receipt_lot : "создаёт партию при возврате на склад"
+```
