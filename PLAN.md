@@ -71,7 +71,7 @@ erDiagram
     PRODUCT ||--o{ RECEIPT_LOT : received_as
     LISTING ||--o{ SALE : sold_as
     SALE ||--o{ FINANCIAL_OPERATION : incurs
-    SALE ||--o{ FIFO_ALLOCATION : consumes
+    SALE ||--|{ FIFO_ALLOCATION : consumes
     RECEIPT_LOT ||--o{ FIFO_ALLOCATION : supplies
 
     PRODUCT {
@@ -133,17 +133,21 @@ erDiagram
     SOURCE_OPERATION o|--o{ FINANCIAL_OPERATION : normalizes_to
     SOURCE_OPERATION o|--o{ RETURN_LINE : normalizes_to
     SALE ||--o{ RETURN_LINE : reversed_by
-    RETURN_LINE ||--o{ RETURN_ALLOCATION : traces
+    RETURN_LINE ||--|{ RETURN_ALLOCATION : traces
     FIFO_ALLOCATION ||--o{ RETURN_ALLOCATION : original_cost
     RETURN_ALLOCATION o|--o| RECEIPT_LOT : restocks_if_sellable
 ```
 
 Migrate listing uniqueness to `(seller_account_id, external_sku)` when introducing accounts. Source operation uniqueness is `(seller_account_id, source_stream, external_operation_id)`. Keep revisions and sync evidence separately from normalized operations. Model returns as dated reversals linked to original sales: reverse the corresponding revenue and COGS at original allocation cost; add sellable units back as lots effective on the return date. Track unsellable units separately; reconcile actual refunds and fee adjustments instead of assuming fees reverse. Support separately dated expenses and expenses without a sale in production; leave those out of the MVP.
 
+For a partial return, use the identified original lot if supplied. Otherwise allocate in the sale's original FIFO order, skipping units already returned. Require full coverage and never reverse more units from a sale-lot pair than it supplied.
+
+In production, a backdated correction must preserve the published allocations until the revised history reconciles. Replay the affected sales, returns and subsequent consumption in business-date order, including lots created by sellable returns. Preserve explicit lot matches and reapply the partial-return rule for unidentified units. Publish the revised allocations, restock lots and reports together; if a return cannot be matched in full or stock would go negative, retain the previous figures and flag the correction for review.
+
 ### Calculation rules
 
 1. **FIFO spans platforms.** For one canonical product, replay receipts and sales by `effective_on`, receipts before sales on the same day, then stable ID within each operation type. Each sale consumes the oldest available lots and can span several lots. Future receipts cannot fund earlier sales. Use one shared inventory pool; don't label remaining inventory as owned by Ozon or WB.
-2. **Writes are atomic.** Lock the product row before inserting or changing an operation. In the same transaction, replay that product's full history and replace its allocations. Roll back the operation and allocation changes if any sale would create negative stock; return HTTP 409 with product and failing date. Full replay keeps backdated inserts correct at demo scale. Any future correction that moves an operation between products must lock and replay both in stable product order.
+2. **Prototype writes are atomic.** Lock the product row before inserting or changing an operation. In the same transaction, replay that product's full history and replace its allocations. Roll back the operation and allocation changes if any sale would create negative stock; return HTTP 409 with product and failing date. Full replay keeps backdated inserts correct at demo scale. Any future correction that moves an operation between products must lock and replay both in stable product order.
 3. **Filter reporting, not FIFO history.** Use an inclusive `from`/`to` range for sales KPIs and operation lists; use all receipts and sales through `to` for closing inventory, ignoring `from` for that snapshot. Include stock from earlier months. Use business dates for the prototype (assign December fixtures to 2025); define the reporting timezone before ingesting production timestamps. Inventory is shown by product and unaffected by platform filtering.
 4. **Metrics.** Revenue = sold quantity x unit price; COGS = sum of allocation quantities x lot unit cost; expenses = commission + logistics + advertising; profit = revenue - COGS - expenses; margin = profit / revenue, shown as a percentage (not applicable for zero revenue). Aggregate margin uses totals, never an average of row margins. Closing stock quantity and value sum the unconsumed balance per as-of lot. Taxes and overhead are excluded.
 
