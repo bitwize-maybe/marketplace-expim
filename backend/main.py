@@ -5,7 +5,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import reports
+from . import reports, responses
 from .db import connect
 from .fifo import StockShortage
 from .operations import NotFound, add_receipt, add_sale
@@ -70,43 +70,43 @@ def insufficient_stock(request: Request, error: StockShortage):
     return JSONResponse({'detail': str(error)}, status_code=409)
 
 
-@app.get('/api/health')
+@app.get('/api/health', response_model=responses.Health)
 def health():
     return {'status': 'ok'}
 
 
-@app.get('/api/catalog')
+@app.get('/api/catalog', response_model=responses.Catalog)
 def catalog(db: ReadDB):
     return reports.catalog(db)
 
 
-@app.get('/api/report')
+@app.get('/api/report', response_model=responses.Report)
 def report(db: ReadDB, selected: Filters):
     return reports.report(db, selected)
 
 
-@app.get('/api/receipts')
+@app.get('/api/receipts', response_model=list[responses.ReceiptRow])
 def receipts(db: ReadDB, selected: Filters):
     return reports.receipts(db, selected)
 
 
-@app.get('/api/sales')
+@app.get('/api/sales', response_model=list[responses.SaleRow])
 def sales(db: ReadDB, selected: Filters):
     return reports.sales(db, selected)
 
 
-@app.get('/api/sales/{sale_id}')
+@app.get('/api/sales/{sale_id}', response_model=responses.SaleDetail)
 def sale(sale_id: int, db: ReadDB):
     return reports.sale_detail(db, sale_id)
 
 
-@app.post('/api/receipts', status_code=201)
+@app.post('/api/receipts', status_code=201, response_model=responses.CreatedReceipt)
 def create_receipt(body: Receipt):
     with connect() as db:
         return add_receipt(db, **body.model_dump())
 
 
-@app.post('/api/sales', status_code=201)
+@app.post('/api/sales', status_code=201, response_model=responses.CreatedSale)
 def create_sale(body: Sale):
     with connect() as db:
         return add_sale(db, **body.model_dump())
