@@ -2,7 +2,39 @@
 
 ## Установка зависимостей
 
+Понадобятся Python 3.11+, Docker с Compose, Node.js 22.12+ и pnpm 10.11.0. Из корня проекта:
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r backend/requirements.txt
+pnpm --dir frontend install --frozen-lockfile
+```
+
 ## Локальный запуск
+
+В активированном окружении задайте пароль для локальной базы при первом запуске и используйте тот же пароль при повторном. Команды для Bash или Zsh:
+
+```sh
+printf 'Пароль локальной БД: '
+read -rs PGPASSWORD
+printf '\n'
+export PGPASSWORD
+docker compose up -d --wait db
+export DATABASE_URL=postgresql://expim@127.0.0.1:55432/expim
+python -m backend.db
+python -m backend.seed
+python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+```
+
+В другом терминале из корня проекта запустите `pnpm --dir frontend dev` и откройте <http://127.0.0.1:5173>. Повторная загрузка примера не дублирует операции. На исходных данных за декабрь 2025 года прибыль — 1 610 ₽, маржинальность — 23,33 %, остатки — 2 800 ₽. Откройте первую продажу товара А на Ozon, чтобы увидеть две закупочные партии. Добавьте поступление одной единицы А за 900 ₽ от 2 декабря: прибыль должна вырасти до 1 710 ₽, а стоимость остатков — до 3 800 ₽.
+
+Для трёх автоматических тестов один раз создайте отдельную базу в локальном контейнере. Затем запустите тесты из активированного окружения с тем же `PGPASSWORD`:
+
+```sh
+docker compose exec db createdb -U expim expim_test
+TEST_DATABASE_URL=postgresql://expim@127.0.0.1:55432/expim_test python -m unittest discover -s backend/tests -v
+```
 
 ## Задание №1. Архитектура и структура данных
 
