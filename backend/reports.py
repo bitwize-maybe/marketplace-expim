@@ -1,4 +1,4 @@
-from decimal import Decimal
+from decimal import Decimal, localcontext
 
 from .db import ROOT
 from .operations import FEE_KINDS, NotFound
@@ -17,8 +17,14 @@ def metrics(rows):
     revenue = sums['revenue_kopecks']
     expenses = sum(sums[f'{kind}_kopecks'] for kind in FEE_KINDS)
     profit = revenue - sums['cogs_kopecks'] - expenses
+    margin = None
+    if revenue:
+        numerator = Decimal(profit * 100)
+        with localcontext() as ctx:
+            ctx.prec = max(ctx.prec, numerator.adjusted() + 5)
+            margin = round(numerator / revenue, 2)
     return {**sums, 'expenses_kopecks': expenses, 'profit_kopecks': profit,
-            'margin_percent': round(Decimal(profit) * 100 / revenue, 2) if revenue else None}
+            'margin_percent': margin}
 
 
 def breakdown(rows, id_field, label_field):
