@@ -1,3 +1,6 @@
+@layer theme, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
 :root { --ink:#142c28; --pine:#14463c; --paper:#f8f6ed; --rule:#cbcdbf; --acid:#d5f17e; --muted:#52605a; color:var(--ink); background:var(--paper); font:16px/1.5 'Trebuchet MS','DejaVu Sans',sans-serif; font-variant-numeric:tabular-nums }
 * { box-sizing:border-box }
 body { margin:0; background:radial-gradient(ellipse at 92% 0%,#e8eada 0,transparent 34rem) }
@@ -7,7 +10,6 @@ nav i { display:inline-grid; place-items:center; width:31px; height:31px; margin
 nav span, small, footer { font:600 .72rem/1.5 'Courier New',monospace; letter-spacing:.09em }
 nav a { margin-left:auto; color:var(--acid); white-space:nowrap }
 a,.link { color:var(--pine); text-underline-offset:3px; font-weight:700 }
-main { max-width:1300px; margin:auto; padding:0 clamp(16px,5vw,50px) }
 .mast { margin:clamp(28px,5vw,65px) 0 24px }
 small { color:var(--muted) }
 h1,h2,.hero strong { font-family:Georgia,'DejaVu Serif',serif; font-weight:normal; line-height:1.08; letter-spacing:-.048em }
@@ -24,7 +26,7 @@ input,select { width:100%; min-width:0; font-size:.96rem; font-weight:400 } butt
 .hero small { color:var(--acid) } .hero h2 { font:inherit; margin:22px 0 0 } .hero strong { display:block; font-size:clamp(2.6rem,6vw,5.5rem); overflow-wrap:anywhere } .margin { border-left:1px solid #80a58d; padding-left:clamp(12px,4vw,50px) } .margin strong { font-size:clamp(1.8rem,4vw,3.6rem); margin:6px 0 } .margin span { font-size:.8rem }
 .stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); border-bottom:1px solid var(--rule) } .stats div { padding:18px 10px; min-width:0 } .stats span { color:var(--muted); font-size:.84rem } .stats b { display:block; font-size:clamp(1.3rem,2.1vw,2rem); overflow-wrap:anywhere }
 section { margin:46px 0; border-top:2px solid var(--ink); padding-top:14px; scroll-margin-top:12px }
-.scroll { max-width:100%; overflow-x:auto; background:#fffef9; border:1px solid var(--rule); border-radius:4px }
+.scroll { background:#fffef9; border:1px solid var(--rule); border-radius:4px }
 table { border-collapse:collapse; width:100%; font-size:.87rem } th,td { text-align:right; white-space:nowrap; padding:12px; border-bottom:1px solid #e3e3d8 } th { background:#e9ecdf; font-size:.77rem; color:#42544b } th:first-child,td:first-child { text-align:left } tbody tr:last-child td { border-bottom:0 } tbody tr:hover { background:#f4f4e9 } .link { border:none; background:none; padding:0 4px; text-decoration:underline }
 .detail,.entry { background:#eef1e6; padding:clamp(16px,3vw,32px) } .detail { border-left:4px solid var(--pine); margin-top:14px } .detail h3 { margin-top:5px } .equation { color:var(--ink); font-size:1.15rem }
 fieldset { padding:0; margin:16px 0; border:0; grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr)) } .switch { display:inline-flex; gap:4px } .switch [aria-pressed=true],.primary { color:white; background:var(--pine) } .primary:hover { background:#285a4c }
