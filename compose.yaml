@@ -2,7 +2,7 @@ x-backend: &backend
   build: ./backend
   environment:
     DATABASE_URL: postgresql://expim@db:5432/expim
-    PGPASSWORD: ${PGPASSWORD:?Set PGPASSWORD for the local demo}
+    PGPASSWORD: ${PGPASSWORD:-expim}
 
 services:
   db:
@@ -10,7 +10,7 @@ services:
     environment:
       POSTGRES_DB: expim
       POSTGRES_USER: expim
-      POSTGRES_PASSWORD: ${PGPASSWORD:?Set PGPASSWORD for the local demo}
+      POSTGRES_PASSWORD: ${PGPASSWORD:-expim}
     volumes:
       - expim_data:/var/lib/postgresql/data
     healthcheck:
