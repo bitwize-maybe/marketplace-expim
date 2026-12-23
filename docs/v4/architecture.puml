@@ -1,0 +1,46 @@
+@startuml context
+!include <C4/C4_Context>
+title L1 - EXPIM system context
+Person(manager, "Owner / operations manager")
+System(expim, "EXPIM analytics", "Tracks stock and explains profit across marketplaces")
+System_Ext(ozon, "Ozon Seller API")
+System_Ext(wb, "Wildberries Seller API")
+Rel(manager, expim, "Reviews results, traces costs and enters operations")
+Rel(expim, ozon, "Production only: imports seller operations")
+Rel(expim, wb, "Production only: imports seller operations")
+@enduml
+
+@startuml containers
+!include <C4/C4_Container>
+title L2 - Local prototype containers
+Person(manager, "Owner / operations manager")
+System_Boundary(expim, "EXPIM analytics") {
+  Container(web, "Manager dashboard", "React / TypeScript / Vite", "Reports, sale detail and receipt/sale forms")
+  Container(api, "Analytics backend", "Python / FastAPI", "Owns operations, FIFO and reporting")
+  ContainerDb(db, "Accounting database", "PostgreSQL", "Canonical operations and derived lot allocations")
+}
+Rel(manager, web, "Uses in browser")
+Rel(web, api, "Queries reports and submits operations", "HTTP/JSON")
+Rel(api, db, "Commits transactions and reads reports", "SQL / psycopg")
+@enduml
+
+@startuml components
+!include <C4/C4_Component>
+title L3 - Inside the prototype analytics backend
+Container(web, "Manager dashboard", "React / TypeScript")
+ContainerDb(db, "Accounting database", "PostgreSQL")
+Container_Boundary(api, "Analytics backend") {
+  Component(routes, "Routes and validation", "FastAPI", "Validates filters and commands")
+  Component(seed, "Seed loader", "Python", "Reads deterministic offline fixtures")
+  Component(ops, "Catalog and operations", "Python", "Resolves listings and owns write transactions")
+  Component(fifo, "FIFO allocation engine", "Python", "Replays one product across platforms")
+  Component(reports, "Report and drill-down queries", "Parameterized SQL", "Explains totals with sales, fees and lots")
+}
+Rel(web, routes, "Reads reports and submits operations", "HTTP/JSON")
+Rel(routes, ops, "Reads catalog or submits a command")
+Rel(seed, ops, "Submits fixture operations")
+Rel(routes, reports, "Requests report, lists or sale detail")
+Rel(ops, fifo, "Supplies locked product history; receives lot splits")
+Rel(ops, db, "Locks product and commits operations with their allocations")
+Rel(reports, db, "Reads one consistent report snapshot")
+@enduml

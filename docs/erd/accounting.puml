@@ -1,0 +1,128 @@
+@startuml prototype
+title Prototype - one inventory pool per canonical product
+hide circle
+entity product {
+  * id : bigint <<PK>>
+  --
+  * sku : text <<UK>>
+  * name : text
+}
+entity marketplace {
+  * id : bigint <<PK>>
+  --
+  * code : text <<UK>>
+}
+entity listing {
+  * id : bigint <<PK>>
+  --
+  * product_id : bigint <<FK>>
+  * marketplace_id : bigint <<FK>>
+  * external_sku : text
+}
+entity receipt_lot {
+  * id : bigint <<PK>>
+  --
+  * product_id : bigint <<FK>>
+  * effective_on : date
+  * quantity : integer
+  * unit_cost_kopecks : bigint
+}
+entity sale {
+  * id : bigint <<PK>>
+  --
+  * listing_id : bigint <<FK>>
+  * effective_on : date
+  * quantity : integer
+  * unit_price_kopecks : bigint
+}
+entity financial_operation {
+  * id : bigint <<PK>>
+  --
+  * sale_id : bigint <<FK>>
+  * kind : text
+  * amount_kopecks : bigint
+}
+entity fifo_allocation {
+  * sale_id : bigint <<PK,FK>>
+  * lot_id : bigint <<PK,FK>>
+  --
+  * quantity : integer
+}
+product ||--o{ listing : identifies
+marketplace ||--o{ listing : hosts
+product ||--o{ receipt_lot : received as
+listing ||--o{ sale : sold as
+sale ||--o{ financial_operation : incurs
+sale ||--|{ fifo_allocation : consumes
+receipt_lot ||--o{ fifo_allocation : supplies
+@enduml
+
+@startuml production
+title Production extensions - source evidence, adjustments and returns
+hide circle
+entity marketplace
+entity seller_account
+entity listing
+entity sync_run {
+  * id <<PK>>
+  * seller_account_id <<FK>>
+  * source_stream
+  * status
+  committed_cursor
+}
+entity source_operation {
+  * id <<PK>>
+  * seller_account_id <<FK>>
+  * source_stream
+  * external_operation_id
+}
+entity source_revision {
+  * id <<PK>>
+  * source_operation_id <<FK>>
+  * sync_run_id <<FK>>
+  * raw_payload
+}
+entity sale
+entity financial_operation {
+  * id <<PK>>
+  * seller_account_id <<FK>>
+  sale_id <<FK>>
+  * effective_on
+  * kind
+  * amount_kopecks
+}
+entity return_line {
+  * id <<PK>>
+  * sale_id <<FK>>
+  * effective_on
+  * quantity
+  * disposition
+}
+entity fifo_allocation
+entity return_allocation {
+  * return_line_id <<PK,FK>>
+  * sale_id <<PK,FK>>
+  * lot_id <<PK,FK>>
+  * quantity
+  restocked_lot_id <<UK,FK>>
+}
+entity receipt_lot
+marketplace ||--o{ seller_account : authorizes
+seller_account ||--o{ listing : owns
+listing ||--o{ sale
+seller_account ||--o{ sync_run
+seller_account ||--o{ source_operation
+sync_run ||--o{ source_revision : captures
+source_operation ||--|{ source_revision : versions
+source_operation |o--o{ sale : normalizes to
+source_operation |o--o{ financial_operation : normalizes to
+source_operation |o--o{ return_line : normalizes to
+seller_account ||--o{ financial_operation : attributes
+sale |o--o{ financial_operation : optionally incurs
+sale ||--o{ return_line : reversed by
+sale ||--|{ fifo_allocation
+receipt_lot ||--o{ fifo_allocation : original lot
+return_line ||--|{ return_allocation : splits
+fifo_allocation ||--o{ return_allocation : original cost
+return_allocation |o--o| receipt_lot : creates if sellable
+@enduml
