@@ -1,0 +1,23 @@
+@keyframes arrive {
+  from { opacity: .2; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mast, .hero { animation: arrive .3s ease-out; }
+}
+
+@media (max-width: 760px) {
+  .filters, .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filters button { justify-self: start; }
+  .stats div { padding: 10px 4px; }
+  nav span { display: none; }
+}
+
+@media (max-width: 440px) {
+  .hero { display: grid; }
+  .margin { padding: 0; border: 0; }
+  .margin strong { display: inline-block; margin: 0 8px; }
+  section { margin: 30px 0; }
+  th, td { padding: 10px; }
+}

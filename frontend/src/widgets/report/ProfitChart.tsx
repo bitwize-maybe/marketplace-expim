@@ -1,5 +1,6 @@
 import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { money, type Report } from './api';
+import type { Report } from '../../entities/accounting';
+import { money } from '../../shared/format';
 
 export function ProfitChart({ rows }: { rows: Report['by_marketplace'] }) {
   if (!rows.length) return null;
