@@ -1,0 +1,81 @@
+.hero {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--paper);
+  background: linear-gradient(112deg,var(--pine) 62%,#225a45);
+  padding: clamp(22px,4vw,48px);
+  border-left: 6px solid var(--acid);
+  border-radius: 4px;
+}
+
+.hero small {
+  color: var(--acid);
+}
+
+.hero h2 {
+  font: inherit;
+  margin: 22px 0 0;
+}
+
+.hero strong {
+  display: block;
+  font-size: clamp(2.6rem,6vw,5.5rem);
+  overflow-wrap: anywhere;
+}
+
+.margin {
+  border-left: 1px solid #80a58d;
+  padding-left: clamp(12px,4vw,50px);
+}
+
+.margin strong {
+  font-size: clamp(1.8rem,4vw,3.6rem);
+  margin: 6px 0;
+}
+
+.margin span {
+  font-size: .8rem;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  border-bottom: 1px solid var(--rule);
+}
+
+.stats div {
+  padding: 18px 10px;
+  min-width: 0;
+}
+
+.stats span {
+  color: var(--muted);
+  font-size: .84rem;
+}
+
+.stats b {
+  display: block;
+  font-size: clamp(1.3rem,2.1vw,2rem);
+  overflow-wrap: anywhere;
+}
+
+.detail,.entry {
+  background: #eef1e6;
+  padding: clamp(16px,3vw,32px);
+}
+
+.detail {
+  border-left: 4px solid var(--pine);
+  margin-top: 14px;
+}
+
+.detail h3 {
+  margin-top: 5px;
+}
+
+.equation {
+  color: var(--ink);
+  font-size: 1.15rem;
+}

@@ -1,2 +1,6 @@
 TASK.md
 /.worktrees/
+
+__pycache__/
+/.venv/
+/.env
