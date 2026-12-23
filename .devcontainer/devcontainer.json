@@ -30,7 +30,6 @@
     "VIRTUAL_ENV": "/home/atlas/.venvs/marketplace-expim",
     "PATH": "/home/atlas/.venvs/marketplace-expim/bin:${containerEnv:PATH}"
   },
-  "forwardPorts": [3050, 5173, 8000],
   "postCreateCommand": "/usr/local/libexec/devcontainer/on-container-create && python3 -m venv \"$VIRTUAL_ENV\" && \"$VIRTUAL_ENV/bin/python\" -m pip install 'fastapi[standard]'",
   "postStartCommand": "/usr/local/libexec/devcontainer/on-container-start",
   "postAttachCommand": "/usr/local/libexec/devcontainer/on-container-attach",
