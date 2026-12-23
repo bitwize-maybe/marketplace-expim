@@ -1,0 +1,2 @@
+fastapi[standard]>=0.112,<1
+psycopg[binary]>=3,<4
