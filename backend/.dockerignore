@@ -1,0 +1,9 @@
+*
+!*.py
+!requirements.txt
+!migrations/
+!migrations/*.sql
+!sql/
+!sql/*.sql
+!tests/
+!tests/*.py

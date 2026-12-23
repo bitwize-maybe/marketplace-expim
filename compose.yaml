@@ -1,3 +1,9 @@
+x-backend: &backend
+  build: ./backend
+  environment:
+    DATABASE_URL: postgresql://expim@db:5432/expim
+    PGPASSWORD: ${PGPASSWORD:?Set PGPASSWORD for the local demo}
+
 services:
   db:
     image: postgres:17-alpine
@@ -5,14 +11,35 @@ services:
       POSTGRES_DB: expim
       POSTGRES_USER: expim
       POSTGRES_PASSWORD: ${PGPASSWORD:?Set PGPASSWORD for the local demo}
-    ports:
-      - "127.0.0.1:55432:5432"
     volumes:
       - expim_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "expim", "-d", "expim"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "expim", "-d", "expim"]
       interval: 2s
       timeout: 3s
       retries: 20
+  init:
+    <<: *backend
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["sh", "-ec", "python -m backend.db && python -m backend.seed"]
+  api:
+    <<: *backend
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2).close()"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  ui:
+    build: ./frontend
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:5173:80"
 volumes:
   expim_data:
