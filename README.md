@@ -1,8 +1,65 @@
 # EXPIM — управленческая аналитика маркетплейсов
 
-## Установка зависимостей
+## Сценарий 1. Весь прототип в Docker
 
-Понадобятся Python 3.11+, Docker с Compose, Node.js 22.12+ и pnpm 10.11.0. Из корня проекта:
+Для демонстрации нужен только Docker Engine с плагином Compose v2 либо Docker Desktop. Например, на Ubuntu 24.04 со стандартными репозиториями следующие команды устанавливают Docker и запускают его службу (пропустите, если Docker уже настроен):
+
+```sh
+sudo apt update
+sudo apt install docker.io docker-compose-v2
+sudo systemctl enable --now docker
+```
+
+Далее нужен терминал Bash с доступом к Docker. Все команды проекта выполняйте из корня репозитория. Сначала введите пароль БД: `read` отключает отображение ввода, а `export` передаёт значение дочерним процессам. Сам пароль в историю команд не попадает. Если том базы уже существует, используйте его прежний пароль.
+
+```bash
+IFS= read -rsp 'Пароль БД: ' PGPASSWORD
+printf '\n'
+export PGPASSWORD
+```
+
+Соберите образы и запустите стек в фоне:
+
+```sh
+docker compose up --build -d
+```
+
+Когда PostgreSQL 17 начнёт принимать подключения, `init` выполнит миграции и загрузит пример. Код выхода `0` для `init` — штатный результат. Затем стартует API, и только после ответа `/api/health` запускается Nginx. Откройте <http://127.0.0.1:5173>. Только этот порт опубликован на хосте: Nginx раздаёт собранный интерфейс и передаёт запросы `/api/` серверу. Node.js и pnpm 10.11.0 используются при сборке внутри контейнера.
+
+Если интерфейс не открылся, `docker compose ps -a` покажет состояние всех контейнеров, включая завершившийся `init`; `docker compose logs init api` покажет ошибки подготовки БД и запуска сервера. Для остановки выполните `docker compose down` в том же терминале: данные останутся в томе `expim_data`.
+
+## Сценарий 2. Локальная разработка без Docker
+
+Пример для Ubuntu 24.04: Python 3.12 (нужен 3.11+), PostgreSQL 16, Node.js 22 (не ниже 22.12) и pnpm 10.11.0. Установите Python с модулем `venv`, сервер и клиент PostgreSQL, а также Git для установки менеджера версий Node.js:
+
+```sh
+sudo apt update
+sudo apt install python3 python3-venv postgresql-16 postgresql-client-16 git ca-certificates
+sudo systemctl enable --now postgresql
+```
+
+Если подходящей Node.js ещё нет, установите [nvm](https://github.com/nvm-sh/nvm) в домашний каталог и загрузите его в текущий Bash. Если nvm уже установлен, пропустите клонирование:
+
+```bash
+git clone --branch v0.40.3 --depth 1 https://github.com/nvm-sh/nvm.git "$HOME/.nvm"
+. "$HOME/.nvm/nvm.sh"
+nvm install 22
+```
+
+Установите нужную версию pnpm в окружение Node.js:
+
+```sh
+npm install --global pnpm@10.11.0
+```
+
+Один раз создайте роль приложения и базу с этой ролью в качестве владельца. `--pwprompt` запросит пароль интерактивно. Команды рассчитаны на локальный PostgreSQL со стандартным портом 5432:
+
+```sh
+sudo -u postgres createuser --pwprompt expim
+sudo -u postgres createdb --owner=expim expim
+```
+
+В корне проекта создайте виртуальное окружение и установите зависимости сервера и клиента. Параметр `--frozen-lockfile` не даёт pnpm менять зафиксированные версии:
 
 ```sh
 python3 -m venv .venv
@@ -11,29 +68,36 @@ python -m pip install -r backend/requirements.txt
 pnpm --dir frontend install --frozen-lockfile
 ```
 
-## Локальный запуск
-
-В активированном окружении задайте пароль для локальной базы при первом запуске и используйте тот же пароль при повторном. Команды для Bash или Zsh:
+В том же Bash введите пароль роли `expim`, примените миграции, загрузите пример и запустите API:
 
 ```sh
-printf 'Пароль локальной БД: '
-read -rs PGPASSWORD
+IFS= read -rsp 'Пароль роли expim: ' PGPASSWORD
 printf '\n'
 export PGPASSWORD
-docker compose up -d --wait db
-export DATABASE_URL=postgresql://expim@127.0.0.1:55432/expim
+export DATABASE_URL=postgresql://expim@127.0.0.1:5432/expim
 python -m backend.db
 python -m backend.seed
 python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 ```
 
-В другом терминале из корня проекта запустите `pnpm --dir frontend dev` и откройте <http://127.0.0.1:5173>. Повторная загрузка примера не дублирует операции. На исходных данных за декабрь 2025 года прибыль — 1 610 ₽, маржинальность — 23,33 %, остатки — 2 800 ₽. Откройте первую продажу товара А на Ozon, чтобы увидеть две закупочные партии. Добавьте поступление одной единицы А за 900 ₽ от 2 декабря: прибыль должна вырасти до 1 710 ₽, а стоимость остатков — до 3 800 ₽.
+В другом терминале из корня проекта запустите `pnpm --dir frontend dev` (при использовании nvm сначала выполните `. "$HOME/.nvm/nvm.sh"`, затем `nvm use 22`). Откройте <http://127.0.0.1:5173>. Vite проксирует `/api` на `127.0.0.1:8000`. Для остановки нажмите Ctrl+C в обоих терминалах.
 
-Для трёх автоматических тестов один раз создайте отдельную базу в локальном контейнере. Затем запустите тесты из активированного окружения с тем же `PGPASSWORD`:
+## Демонстрация и тесты
+
+В обоих сценариях повторная загрузка примера не дублирует операции. На исходных данных за декабрь 2025 года прибыль — 1 610 ₽, маржинальность — 23,33 %, остатки — 2 800 ₽. Откройте первую продажу товара А на Ozon, чтобы увидеть две закупочные партии. Добавьте поступление одной единицы А за 900 ₽ от 2 декабря: прибыль должна вырасти до 1 710 ₽, а стоимость остатков — до 3 800 ₽.
+
+Три автоматических теста используют отдельную базу `expim_test`. **Без Docker** один раз создайте её, затем запускайте тесты в активном виртуальном окружении с тем же `PGPASSWORD`:
+
+```sh
+sudo -u postgres createdb --owner=expim expim_test
+TEST_DATABASE_URL=postgresql://expim@127.0.0.1:5432/expim_test python -m unittest discover -s backend/tests -v
+```
+
+**В Docker** один раз создайте тестовую базу в работающем `db`. В том же терминале с `PGPASSWORD` запустите временный контейнер из образа API в сетевом пространстве `db`: так тесты подключатся к `expim_test` через обязательный для них адрес loopback, без публикации PostgreSQL на хосте.
 
 ```sh
 docker compose exec db createdb -U expim expim_test
-TEST_DATABASE_URL=postgresql://expim@127.0.0.1:55432/expim_test python -m unittest discover -s backend/tests -v
+docker run --rm --network "container:$(docker compose ps -q db)" -e PGPASSWORD -e TEST_DATABASE_URL=postgresql://expim@127.0.0.1:5432/expim_test "$(docker compose images -q api)" python -m unittest discover -s backend/tests -v
 ```
 
 ## Задание №1. Архитектура и структура данных
